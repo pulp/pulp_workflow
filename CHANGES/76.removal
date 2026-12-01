@@ -1,0 +1,1 @@
+Callback services can no longer be created, updated, or deleted through the API, and are now immutable. Use the `add-callback-service` and `remove-callback-service` management commands instead.

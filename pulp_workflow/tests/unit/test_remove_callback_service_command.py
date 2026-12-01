@@ -65,3 +65,19 @@ def test_remove_callback_service_blank_name_raises(name):
     """Mirror add-callback-service's non-blank `name` requirement."""
     with pytest.raises(CommandError, match="non-blank"):
         call_command("remove-callback-service", name)
+
+
+def test_remove_callback_service_domain(tmp_path):
+    """`--domain` selects which domain's CallbackService is removed."""
+    from pulpcore.plugin.models import Domain
+
+    script = _make_script(tmp_path)
+    domain = Domain.objects.create(
+        name="cb-domain", storage_class="pulpcore.app.models.storage.FileSystem"
+    )
+    CallbackService.objects.create(name="demo-cb", script=str(script))
+    CallbackService.objects.create(name="demo-cb", script=str(script), pulp_domain=domain)
+
+    call_command("remove-callback-service", "demo-cb", "--domain", domain.name)
+
+    assert list(CallbackService.objects.values_list("pulp_domain__name", flat=True)) == ["default"]

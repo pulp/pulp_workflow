@@ -32,10 +32,9 @@ oci-env exec ls -la "$SCRIPT_PATH"   # sanity check: file is present and +x
 ## 2. Register the CallbackService
 
 ```bash
-CB_HREF=$(http POST :5001/pulp/api/v3/workflow/callback-services/ \
-    name=demo-messaging-notify \
-    script=$SCRIPT_PATH \
-    | jq -r .pulp_href)
+oci-env pulpcore-manager add-callback-service demo-messaging-notify "$SCRIPT_PATH"
+CB_HREF=$(http :5001/pulp/api/v3/workflow/callback-services/ name==demo-messaging-notify \
+    | jq -r '.results[0].pulp_href')
 echo "callback_service: $CB_HREF"
 ```
 

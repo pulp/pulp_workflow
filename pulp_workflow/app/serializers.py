@@ -1,7 +1,6 @@
 from gettext import gettext as _
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -9,7 +8,6 @@ from rest_framework.validators import UniqueValidator
 from pulpcore.plugin.constants import TASK_CHOICES, TASK_STATES
 from pulpcore.plugin.models import TaskSchedule
 from pulpcore.plugin.serializers import (
-    DomainUniqueValidator,
     IdentityField,
     ModelSerializer,
     NestedRelatedField,
@@ -454,9 +452,10 @@ class CallbackServiceSerializer(ModelSerializer):
     pulp_href = IdentityField(view_name="workflow-callback-services-detail")
     name = serializers.CharField(
         help_text=_("A name for this callback service. Unique within a domain."),
-        validators=[DomainUniqueValidator(queryset=CallbackService.objects.all())],
+        read_only=True,
     )
     script = serializers.CharField(
+        read_only=True,
         help_text=_(
             "An absolute path on the Pulp worker host to an executable script that is "
             "invoked when an attached workflow reaches the registered callback type. "
@@ -466,15 +465,6 @@ class CallbackServiceSerializer(ModelSerializer):
             "PULP_WORKFLOW_LABELS, and PULP_WORKFLOW_LABEL_<KEY> may also be exposed."
         ),
     )
-
-    def validate_script(self, value):
-        # Run the same checks that ``CallbackService.validate`` enforces on save, but raise a DRF
-        # ``ValidationError`` so the API returns 400 rather than 500 for misconfigured input.
-        try:
-            CallbackService(script=value).validate()
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages)
-        return value
 
     class Meta:
         model = CallbackService

@@ -5,8 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 from django.db.utils import IntegrityError
 
-from pulpcore.plugin.util import get_domain_pk
-
+from pulp_workflow.app.management.utils import add_domain_argument, get_domain_pk_option
 from pulp_workflow.app.models import CallbackService
 
 
@@ -30,6 +29,7 @@ class Command(BaseCommand):
                 "executable."
             ),
         )
+        add_domain_argument(parser)
 
     def handle(self, *args, **options):
         name = options["name"]
@@ -45,7 +45,7 @@ class Command(BaseCommand):
 
         try:
             CallbackService.objects.create(
-                pulp_domain_id=get_domain_pk(), name=name, script=str(script_path)
+                pulp_domain_id=get_domain_pk_option(options), name=name, script=str(script_path)
             )
         except ValidationError as e:
             raise CommandError("; ".join(e.messages)) from e

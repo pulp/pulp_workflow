@@ -51,10 +51,7 @@ Canceling an individual run leaves the recurring schedule active.
 | GET | `/pulp/api/v3/workflow/workflows/<workflow_pk>/runs/<pk>/` | Retrieve a workflow run |
 | PATCH | `/pulp/api/v3/workflow/workflows/<workflow_pk>/runs/<pk>/` | Cancel a workflow run (body: `{"state": "canceled"}`). Works while the run is `waiting` or `running`; returns 409 if the run is already in a terminal state. Only `"canceled"` is accepted as the target state. |
 | GET | `/pulp/api/v3/workflow/callback-services/` | List callback services |
-| POST | `/pulp/api/v3/workflow/callback-services/` | Register a callback service (an executable on the worker host) |
 | GET | `/pulp/api/v3/workflow/callback-services/<pk>/` | Retrieve a callback service |
-| PUT, PATCH | `/pulp/api/v3/workflow/callback-services/<pk>/` | Update a callback service |
-| DELETE | `/pulp/api/v3/workflow/callback-services/<pk>/` | Delete a callback service |
 
 ## Callbacks
 
@@ -64,27 +61,29 @@ can be attached to a workflow to run on lifecycle events (`running`,
 non-canceled terminal state). Callbacks are not currently supported for
 cancellation.
 
-`CallbackService`s can be registered via the API (see
-[Endpoints](#endpoints)) or via management commands, which is useful for
-image-bootstrap scenarios where a callback needs to exist before the API
-serves traffic:
+Because callback services run executables on the worker host, they can only
+be managed by an administrator using management commands, similar to
+pulpcore's signing services. The API exposes them read-only, and they cannot be
+changed once created; to change one, remove it and add it again.
 
 ```bash
-pulpcore-manager add-callback-service <name> <script-path>
-pulpcore-manager list-callback-services
-pulpcore-manager remove-callback-service <name>
+pulpcore-manager add-callback-service <name> <script-path> [--domain <domain>]
+pulpcore-manager list-callback-services [--domain <domain>]
+pulpcore-manager remove-callback-service <name> [--domain <domain>]
 ```
 
-`add-callback-service` resolves the script path, runs the same validation as
-the API (absolute path, file exists, executable bit set), and persists the
-`CallbackService` row. Names must be unique within a domain; re-running with
-the same name fails with a clear error rather than silently updating.
+`--domain` defaults to the `default` domain.
 
-`list-callback-services` takes no arguments and prints each registered
-`CallbackService` name on its own line (empty output when none exist).
+`add-callback-service` resolves the script path, validates it (file exists,
+executable bit set), and persists the `CallbackService` row. Names must be
+unique within a domain; re-running with the same name fails with a clear error
+rather than silently updating.
+
+`list-callback-services` prints each registered `CallbackService` name on its
+own line (empty output when none exist).
 
 `remove-callback-service` deletes the row with the given name, or exits with
-an error if no such row exists.
+an error if no such row exists or it is still attached to a workflow.
 
 ## Design
 

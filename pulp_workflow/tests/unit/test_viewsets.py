@@ -154,25 +154,18 @@ def test_callback_service_access_policy_requires_view_for_read():
     assert "view_callbackservice" in read_stmt["condition"]
 
 
-def test_callback_service_access_policy_distinguishes_write_actions():
-    """add/change/delete on CallbackService each require their own permission."""
-    statements = {
-        tuple(s["action"]): s for s in CallbackServiceViewSet.DEFAULT_ACCESS_POLICY["statements"]
-    }
-    assert "add_callbackservice" in statements[("create",)]["condition"]
-    assert "change_callbackservice" in statements[("update", "partial_update")]["condition"]
-    assert "delete_callbackservice" in statements[("destroy",)]["condition"]
+def test_callback_service_access_policy_is_read_only():
+    """CallbackServices can only be added, changed, or removed via management commands."""
+    policy = CallbackServiceViewSet.DEFAULT_ACCESS_POLICY
+    all_actions = {action for stmt in policy["statements"] for action in stmt["action"]}
+    assert not all_actions & {"create", "update", "partial_update", "destroy"}
 
 
 def test_callback_service_locked_roles():
     """Admin and viewer roles are defined for CallbackService."""
     roles = CallbackServiceViewSet.LOCKED_ROLES
-    assert "workflow.callbackservice_admin" in roles
-    assert "workflow.callbackservice_viewer" in roles
-    admin_perms = roles["workflow.callbackservice_admin"]
-    assert "workflow.add_callbackservice" in admin_perms
-    assert "workflow.change_callbackservice" in admin_perms
-    assert "workflow.delete_callbackservice" in admin_perms
-    assert "workflow.view_callbackservice" in admin_perms
-    assert "workflow.manage_roles_callbackservice" in admin_perms
+    assert roles["workflow.callbackservice_admin"] == [
+        "workflow.view_callbackservice",
+        "workflow.manage_roles_callbackservice",
+    ]
     assert roles["workflow.callbackservice_viewer"] == ["workflow.view_callbackservice"]

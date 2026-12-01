@@ -1,6 +1,8 @@
 import pytest
 from django.core.management import CommandError, call_command
 
+from pulpcore.plugin.models import Domain
+
 from pulp_workflow.app.models import CallbackService
 
 pytestmark = pytest.mark.django_db
@@ -72,3 +74,42 @@ def test_add_callback_service_blank_name_raises(tmp_path, name):
     with pytest.raises(CommandError, match="non-blank"):
         call_command("add-callback-service", name, str(script))
     assert not CallbackService.objects.exists()
+
+
+def test_add_callback_service_domain(tmp_path):
+    """`--domain` places the CallbackService in the named domain."""
+    script = tmp_path / "notify.sh"
+    script.write_text("#!/bin/bash\n")
+    script.chmod(0o755)
+    domain = Domain.objects.create(
+        name="cb-domain", storage_class="pulpcore.app.models.storage.FileSystem"
+    )
+
+    call_command("add-callback-service", "demo-cb", str(script), "--domain", domain.name)
+
+    assert CallbackService.objects.get(name="demo-cb").pulp_domain == domain
+
+
+def test_add_callback_service_unknown_domain_raises(tmp_path):
+    """An unknown `--domain` is rejected."""
+    script = tmp_path / "notify.sh"
+    script.write_text("#!/bin/bash\n")
+    script.chmod(0o755)
+
+    with pytest.raises(CommandError, match="does not exist"):
+        call_command("add-callback-service", "demo-cb", str(script), "--domain", "nope")
+    assert not CallbackService.objects.exists()
+
+
+def test_callback_service_is_immutable(tmp_path):
+    """Saving changes to an existing CallbackService is rejected."""
+    script = tmp_path / "notify.sh"
+    script.write_text("#!/bin/bash\n")
+    script.chmod(0o755)
+    call_command("add-callback-service", "demo-cb", str(script))
+
+    obj = CallbackService.objects.get(name="demo-cb")
+    obj.script = "/bin/echo"
+    with pytest.raises(RuntimeError, match="immutable"):
+        obj.save()
+    assert CallbackService.objects.get(name="demo-cb").script == str(script.resolve())

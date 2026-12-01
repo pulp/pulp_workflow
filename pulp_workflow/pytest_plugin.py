@@ -1,3 +1,4 @@
+import subprocess
 import uuid
 from contextlib import suppress
 from time import monotonic as time_monotonic
@@ -93,24 +94,33 @@ def workflow_factory(workflow_bindings):
 def callback_service_factory(workflow_bindings):
     """A factory to generate a CallbackService with auto-cleanup at teardown.
 
-    By default the script is ``/bin/echo`` so the callback always succeeds and is safe to invoke
-    many times. Override with a ``script`` kwarg to point at a different absolute path.
+    CallbackServices are read-only via the API, so they are added and removed with the
+    ``add-callback-service`` and ``remove-callback-service`` management commands. By default the
+    script is ``/bin/echo`` so the callback always succeeds and is safe to invoke many times.
     """
 
     created = []
 
-    def _create_callback_service(**kwargs):
-        kwargs.setdefault("name", str(uuid.uuid4()))
-        kwargs.setdefault("script", "/bin/echo")
-        cs = workflow_bindings.CallbackServicesApi.create(kwargs)
-        created.append(cs.pulp_href)
-        return cs
+    def _create_callback_service(name=None, script="/bin/echo"):
+        name = name or str(uuid.uuid4())
+        completed = subprocess.run(
+            ("pulpcore-manager", "add-callback-service", name, script),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stderr
+        created.append(name)
+        return workflow_bindings.CallbackServicesApi.list(name=name).results[0]
 
     yield _create_callback_service
 
-    for href in reversed(created):
-        with suppress(Exception):
-            workflow_bindings.CallbackServicesApi.delete(href)
+    for name in reversed(created):
+        subprocess.run(
+            ("pulpcore-manager", "remove-callback-service", name),
+            capture_output=True,
+            check=False,
+        )
 
 
 @pytest.fixture(scope="session")

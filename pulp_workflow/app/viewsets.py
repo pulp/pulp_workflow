@@ -198,19 +198,16 @@ class CallbackServiceFilter(BaseFilterSet):
 class CallbackServiceViewSet(
     WorkflowPluginViewSetMixin,
     NamedModelViewSet,
-    mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.ListModelMixin,
-    mixins.UpdateModelMixin,
-    mixins.DestroyModelMixin,
     RolesMixin,
 ):
-    """A ViewSet for managing CallbackServices.
+    """A ViewSet for browsing CallbackServices.
 
     A CallbackService points at an absolute path to an executable on the Pulp worker host. It is
     invoked when an attached Workflow reaches a registered lifecycle event. Because callbacks run
-    arbitrary host scripts they are treated as a privileged resource and require
-    ``callbackservice_admin``-level permissions to manage.
+    arbitrary host scripts, they can only be added and removed by an administrator via the
+    ``add-callback-service`` and ``remove-callback-service`` management commands.
     """
 
     queryset = CallbackService.objects.all()
@@ -230,24 +227,6 @@ class CallbackServiceViewSet(
                 "condition": "has_model_or_domain_or_obj_perms:workflow.view_callbackservice",
             },
             {
-                "action": ["create"],
-                "principal": "authenticated",
-                "effect": "allow",
-                "condition": "has_model_or_domain_perms:workflow.add_callbackservice",
-            },
-            {
-                "action": ["update", "partial_update"],
-                "principal": "authenticated",
-                "effect": "allow",
-                "condition": "has_model_or_domain_or_obj_perms:workflow.change_callbackservice",
-            },
-            {
-                "action": ["destroy"],
-                "principal": "authenticated",
-                "effect": "allow",
-                "condition": "has_model_or_domain_or_obj_perms:workflow.delete_callbackservice",
-            },
-            {
                 "action": ["list_roles", "add_role", "remove_role"],
                 "principal": "authenticated",
                 "effect": "allow",
@@ -261,9 +240,6 @@ class CallbackServiceViewSet(
     LOCKED_ROLES = {
         "workflow.callbackservice_admin": [
             "workflow.view_callbackservice",
-            "workflow.add_callbackservice",
-            "workflow.change_callbackservice",
-            "workflow.delete_callbackservice",
             "workflow.manage_roles_callbackservice",
         ],
         "workflow.callbackservice_viewer": ["workflow.view_callbackservice"],

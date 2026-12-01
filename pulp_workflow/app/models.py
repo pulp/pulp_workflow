@@ -13,6 +13,7 @@ from django.db import models
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 from django_guid import get_guid
+from django_lifecycle import BEFORE_UPDATE, hook
 
 from pulpcore.plugin.constants import TASK_CHOICES, TASK_STATES
 from pulpcore.plugin.models import BaseModel, EncryptedJSONField, TaskSchedule
@@ -317,8 +318,9 @@ class CallbackService(BaseModel):
     via environment variables (``PULP_WORKFLOW_NAME``, ``PULP_WORKFLOW_STATE``, etc.). Which
     workflow fields are exposed is controlled by the ``WORKFLOW_CALLBACK_FIELDS`` setting.
 
-    Unlike ``SigningService`` (which is admin-installed out of band), ``CallbackService`` is fully
-    API-managed and RBAC-scoped.
+    Like ``SigningService``, it is admin-installed out of band via the ``add-callback-service``
+    and ``remove-callback-service`` management commands, is read-only via the API, and is
+    immutable once created.
     """
 
     name = models.TextField()
@@ -438,8 +440,7 @@ class CallbackService(BaseModel):
         Validate that the script is an absolute path to an executable file.
 
         Raises ``django.core.exceptions.ValidationError`` if the script cannot be invoked. Called
-        from :meth:`save` so misconfigured services are rejected before they're persisted, and
-        from the serializer's ``validate_script`` so API clients get a 400 rather than a 500.
+        from :meth:`save` so misconfigured services are rejected before they're persisted.
         """
         if not self.script:
             raise ValidationError(_("`script` is required."))
@@ -457,6 +458,15 @@ class CallbackService(BaseModel):
     def save(self, *args, **kwargs):
         self.validate()
         super().save(*args, **kwargs)
+
+    @hook(BEFORE_UPDATE)
+    def on_update(self):
+        raise RuntimeError(
+            _(
+                "The callback service is immutable. Remove it and add a new callback service "
+                "when a change is required."
+            )
+        )
 
     class Meta:
         default_permissions = ("add", "change", "delete", "view")
